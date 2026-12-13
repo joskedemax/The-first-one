@@ -259,7 +259,7 @@ async function throwDie(x,y,vx,vy,o){o=o||{};busy=true;const d=$('#die');d.class
  const k=upFace(end[3]),B=toFront(k),N=end[3].multiply(B.inverse()),ang=Math.atan2(N.m12,N.m11)*180/Math.PI,T=new DOMMatrix().rotateAxisAngle(0,0,1,ang).multiply(B);
  label(f,numbering(k,r));
  const t0=performance.now();let last=-1,dist=0;
- while(true){const now=await new Promise(q=>requestAnimationFrame(q));const i=Math.min(F.length-1,Math.floor((now-t0)/1000*120));
+ while(true){const now=await new Promise(q=>requestAnimationFrame(q));const i=Math.max(0,Math.min(F.length-1,Math.floor((now-t0)/1000*120)));
   if(i!==last){const q=F[i];place(f,q[0],q[1],q[2],q[3]);if(o.hearts&&last>=0){for(let j=last+1;j<=i;j++)dist+=F[j][4]/120;if(dist>75){dist=0;fx('heart',q[0].toFixed(0),q[1].toFixed(0),'♥',900)}}last=i}
   if(i>=F.length-1)break}
  const cube=f.querySelector('.cube');cube.style.transition='transform .28s ease-out';f.style.transition='transform .28s';place(f,end[0],end[1],1,T);
