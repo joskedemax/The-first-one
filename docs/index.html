@@ -37,10 +37,24 @@ button{font-family:var(--caps);color:var(--ink);cursor:pointer}
 @keyframes pulse{50%{transform:scale(1.07) rotate(-3deg)}}
 @keyframes shake{0%{transform:rotate(-9deg)}50%{transform:rotate(9deg) translateY(-6%)}100%{transform:rotate(-9deg)}}
 @media (prefers-reduced-motion:reduce){#die.ready,#die.rolling{animation:none}}
-#die i,.fdie i{border-radius:50%;margin:12%}#die i.on,.fdie i.on{background:var(--ink)}
+#die i{border-radius:50%;margin:12%}#die i.on{background:var(--ink)}
 #die{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-.fdie{position:absolute;z-index:6;pointer-events:none;width:calc(var(--u)*120);height:calc(var(--u)*120);background:#fffaf0;border:calc(var(--u)*4) solid var(--ink);border-radius:calc(var(--u)*22);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--u)*14);box-shadow:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*6) rgba(58,36,16,.45)}
-.fdie.land{box-shadow:calc(var(--u)*4) calc(var(--u)*5) 0 rgba(58,36,16,.55);outline:calc(var(--u)*6) solid var(--sun)}
+.fdie{position:absolute;z-index:6;pointer-events:none;width:calc(var(--u)*120);height:calc(var(--u)*120);perspective:calc(var(--u)*900)}
+.fdie .sh{position:absolute;inset:-4%;border-radius:30%;background:rgba(40,22,8,.42);filter:blur(calc(var(--u)*9));transform:translate(var(--sx,10%),var(--sy,14%))}
+.cube{position:absolute;inset:0;transform-style:preserve-3d}
+.cube>b{position:absolute;inset:0;display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--u)*14);background:#fffaf0;border:calc(var(--u)*4) solid var(--ink);border-radius:calc(var(--u)*16);backface-visibility:hidden;box-shadow:inset 0 0 calc(var(--u)*16) rgba(120,80,30,.28)}
+.cube>b.up{box-shadow:inset 0 0 0 calc(var(--u)*5) var(--sun)}
+.cube>u{position:absolute;inset:6%;background:#e6d6b4;transform-style:preserve-3d}
+.cube>b:nth-of-type(1){transform:translateZ(calc(var(--u)*60))}
+.cube>b:nth-of-type(2){transform:rotateY(180deg) translateZ(calc(var(--u)*60))}
+.cube>b:nth-of-type(3){transform:rotateY(90deg) translateZ(calc(var(--u)*60))}
+.cube>b:nth-of-type(4){transform:rotateY(-90deg) translateZ(calc(var(--u)*60))}
+.cube>b:nth-of-type(5){transform:rotateX(90deg) translateZ(calc(var(--u)*60))}
+.cube>b:nth-of-type(6){transform:rotateX(-90deg) translateZ(calc(var(--u)*60))}
+.cube>u:nth-of-type(1){transform:translateZ(calc(var(--u)*52))}.cube>u:nth-of-type(2){transform:translateZ(calc(var(--u)*-52))}
+.cube>u:nth-of-type(3){transform:rotateY(90deg) translateZ(calc(var(--u)*52))}.cube>u:nth-of-type(4){transform:rotateY(90deg) translateZ(calc(var(--u)*-52))}
+.cube>u:nth-of-type(5){transform:rotateX(90deg) translateZ(calc(var(--u)*52))}.cube>u:nth-of-type(6){transform:rotateX(90deg) translateZ(calc(var(--u)*-52))}
+.cube i{border-radius:50%;margin:12%}.cube i.on{background:var(--ink)}
 .chpop{position:absolute;z-index:7;pointer-events:none;width:calc(var(--u)*210);height:calc(var(--u)*210);margin:calc(var(--u)*-105) 0 0 calc(var(--u)*-105);animation:chpop .75s both}
 @keyframes chpop{0%{transform:scale(.2) rotate(-25deg);opacity:0}35%{transform:scale(1.15) rotate(6deg);opacity:1}60%{transform:scale(1) rotate(-4deg);opacity:1}80%{transform:scale(1.1) translate(12%,10%);opacity:1}100%{transform:scale(.9) translate(-6%,-4%);opacity:0}}
 .heart{position:absolute;z-index:5;pointer-events:none;color:var(--red,#c8402f);font-size:calc(var(--u)*44);margin:calc(var(--u)*-22);animation:heart .9s both}
@@ -214,26 +228,43 @@ const canRoll=()=>!!G&&!busy&&!G.roll&&!G.over&&$('#die').classList.contains('re
 const calm=()=>window.SIMONS_FAST||matchMedia('(prefers-reduced-motion:reduce)').matches;
 function toStage(cx,cy){const st=$('#stage'),r=st.getBoundingClientRect();let x=(cx-r.left)/r.width*1600,y=(cy-r.top)/r.height*1131;if(st.classList.contains('flip')){x=1600-x;y=1131-y}return[x,y]}
 function dieHome(){const r=$('#die').getBoundingClientRect();return toStage(r.left+r.width/2,r.top+r.height/2)}
-function place(f,x,y,a){f.style.left=`calc(var(--u)*${x.toFixed(1)})`;f.style.top=`calc(var(--u)*${y.toFixed(1)})`;f.style.transform=`translate(-50%,-50%) rotate(${a.toFixed(1)}deg)`}
-function mkF(n){const f=document.createElement('div');f.className='fdie';f.innerHTML=FACE(n||1+Math.floor(Math.random()*6));$('#stage').appendChild(f);return f}
+/* 3D die: faces in order front, back, right, left, top, bottom */
+const NRM=[[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,-1,0],[0,1,0]];
+const toFront=k=>{const m=new DOMMatrix();return k===1?m.rotateAxisAngle(0,1,0,180):k===2?m.rotateAxisAngle(0,1,0,-90):k===3?m.rotateAxisAngle(0,1,0,90):k===4?m.rotateAxisAngle(1,0,0,-90):k===5?m.rotateAxisAngle(1,0,0,90):m};
+const TILT=()=>new DOMMatrix().rotateAxisAngle(1,0,0,-24).rotateAxisAngle(0,1,0,28);
+function place(f,x,y,s,m){f.style.left=`calc(var(--u)*${x.toFixed(1)})`;f.style.top=`calc(var(--u)*${y.toFixed(1)})`;f.style.transform=`translate(-50%,-50%) scale(${(s||1).toFixed(3)})`;
+ const h=((s||1)-1)*100;f.style.setProperty('--sx',(10+h*.9).toFixed(0)+'%');f.style.setProperty('--sy',(14+h*1.2).toFixed(0)+'%');if(m)f.firstChild.nextSibling.style.transform=m.toString()}
+function label(f,nums){[...f.querySelectorAll('.cube>b')].forEach((e,i)=>{e.innerHTML=FACE(nums[i]);e.classList.remove('up')})}
+function mkF(){const f=document.createElement('div');f.className='fdie';f.innerHTML='<div class="sh"></div><div class="cube">'+'<b></b>'.repeat(6)+'<u></u>'.repeat(6)+'</div>';label(f,[1,6,2,5,3,4]);$('#stage').appendChild(f);f._m=TILT();return f}
+function upFace(m){let best=0,bz=-9;NRM.forEach((n,i)=>{const z=m.transformPoint({x:n[0],y:n[1],z:n[2]}).z;if(z>bz){bz=z;best=i}});return best}
+/* number the faces so that physical face k carries r (opposite faces still add up to 7) */
+function numbering(k,r){const Q=[[1,6],[2,5],[3,4]],qi=Q.findIndex(q=>q.includes(r)),pi=k>>1,sw=(Q[qi][k&1]!==r),out=[];
+ for(let j=0;j<3;j++){const q=Q[(j-pi+qi+3)%3];out.push(sw?q[1]:q[0],sw?q[0]:q[1])}return out}
 function fx(cls,x,y,html,ms){const e=document.createElement('div');e.className=cls;if(html)e.innerHTML=html;if(x!=null){e.style.left=`calc(var(--u)*${x})`;e.style.top=`calc(var(--u)*${y})`}$('#stage').appendChild(e);setTimeout(()=>e.remove(),ms)}
 function finishRoll(r){const d=$('#die');d.classList.remove('ready','rolling');d.style.opacity='';drawDie(r);G.roll=r;busy=false;showOptions()}
 async function quickRoll(){busy=true;const d=$('#die');d.classList.remove('ready');d.classList.add('rolling');
  for(let i=0;i<9;i++){drawDie(1+Math.floor(Math.random()*6));await sleep(70)}finishRoll(1+Math.floor(Math.random()*6))}
+/* the whole throw is worked out first, so the die can be numbered to land on the drawn result */
+function simulate(x,y,vx,vy,o,m){const H=1/120,fr=o.fr||1.4,spin=o.spin||1,tw=(Math.random()-.5)*.5+(spin-1)*.35,F=[];let tt=0,ph=0,hop=Math.min(.42,Math.hypot(vx,vy)/4200),hp=0;
+ while(true){const k=Math.exp(-fr*H);vx*=k;vy*=k;const sp=Math.hypot(vx,vy);x+=vx*H;y+=vy*H;tt+=H;
+  if(o.slalom&&sp>1){ph+=H*8;const w=Math.cos(ph)*sp*.75*H;x+=-vy/sp*w;y+=vx/sp*w}
+  if(x<80){x=80;vx=Math.abs(vx)*.8}if(x>1520){x=1520;vx=-Math.abs(vx)*.8}
+  if(y<80){y=80;vy=Math.abs(vy)*.8}if(y>1051){y=1051;vy=-Math.abs(vy)*.8}
+  if(sp>1)m=new DOMMatrix().rotateAxisAngle(-vy,vx,tw*sp,sp*H/120*90*.85*Math.max(.6,Math.min(1.5,spin))).multiply(m);
+  hp+=H*(5+sp/260);const s=1+hop*Math.min(1,sp/900)*Math.abs(Math.sin(hp));
+  F.push([x,y,s,m,sp]);if(sp<45||tt>7)break}
+ return F}
 async function throwDie(x,y,vx,vy,o){o=o||{};busy=true;const d=$('#die');d.classList.remove('ready');d.style.opacity=.25;
- const f=o.f||mkF();const r=1+Math.floor(Math.random()*6);const fr=o.fr||1.4,spin=o.spin||1;
- let a=0,dist=0,t0=performance.now(),tt=0,face=1,ph=0;
- while(true){const now=await new Promise(q=>requestAnimationFrame(q));const dt=Math.max(.001,Math.min(.032,(now-t0)/1000));t0=now;tt+=dt;
-  const k=Math.exp(-fr*dt);vx*=k;vy*=k;const sp=Math.hypot(vx,vy);
-  x+=vx*dt;y+=vy*dt;
-  if(o.slalom&&sp>1){ph+=dt*8;const w=Math.cos(ph)*sp*.75*dt;x+=-vy/sp*w;y+=vx/sp*w}
-  if(x<75){x=75;vx=Math.abs(vx)*.8}if(x>1525){x=1525;vx=-Math.abs(vx)*.8}
-  if(y<75){y=75;vy=Math.abs(vy)*.8}if(y>1056){y=1056;vy=-Math.abs(vy)*.8}
-  dist+=sp*dt;a+=sp*dt*.45*spin*(vx<0?-1:1);
-  if(dist>75){dist=0;face=1+(face+Math.floor(Math.random()*5))%6;f.innerHTML=FACE(face);if(o.hearts)fx('heart',x.toFixed(0),y.toFixed(0),'♥',900)}
-  place(f,x,y,a);if(sp<50||tt>6)break}
- f.innerHTML=FACE(r);f.style.transition='transform .2s';place(f,x,y,Math.round(a/90)*90+(Math.random()*14-7));f.classList.add('land');await sleep(750);
- const [hx,hy]=dieHome();f.style.transition='left .35s ease-in,top .35s ease-in,transform .35s';place(f,hx,hy,0);await sleep(370);f.remove();finishRoll(r)}
+ const f=o.f||mkF(),r=1+Math.floor(Math.random()*6),F=simulate(x,y,vx,vy,o,f._m),end=F[F.length-1];
+ const k=upFace(end[3]),B=toFront(k),N=end[3].multiply(B.inverse()),ang=Math.atan2(N.m12,N.m11)*180/Math.PI,T=new DOMMatrix().rotateAxisAngle(0,0,1,ang).multiply(B);
+ label(f,numbering(k,r));
+ const t0=performance.now();let last=-1,dist=0;
+ while(true){const now=await new Promise(q=>requestAnimationFrame(q));const i=Math.min(F.length-1,Math.floor((now-t0)/1000*120));
+  if(i!==last){const q=F[i];place(f,q[0],q[1],q[2],q[3]);if(o.hearts&&last>=0){for(let j=last+1;j<=i;j++)dist+=F[j][4]/120;if(dist>75){dist=0;fx('heart',q[0].toFixed(0),q[1].toFixed(0),'♥',900)}}last=i}
+  if(i>=F.length-1)break}
+ const cube=f.querySelector('.cube');cube.style.transition='transform .28s ease-out';f.style.transition='transform .28s';place(f,end[0],end[1],1,T);
+ await sleep(300);cube.children[k].classList.add('up');await sleep(700);
+ const [hx,hy]=dieHome();f.style.transition='left .35s ease-in,top .35s ease-in,transform .35s';cube.style.transition='transform .35s';place(f,hx,hy,1,B);await sleep(370);f.remove();finishRoll(r)}
 async function tapThrow(){if(!canRoll())return;if(calm())return quickRoll();
  busy=true;const p=cur(),c=CH_THROW[p.char]||CH_THROW.geit;const [hx,hy]=dieHome();$('#die').classList.remove('ready');
  setHead(c.t);fx('chpop',hx.toFixed(0),hy.toFixed(0),`<img src="${ICON_SRC[p.char]}" alt="" style="width:100%;height:100%">`,760);
@@ -247,7 +278,7 @@ function rollDie(){tapThrow()}
  d.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=toStage(e.clientX,e.clientY);
   drag.pts.push([x,y,performance.now()]);if(drag.pts.length>8)drag.pts.shift();
   if(!drag.f&&Math.hypot(x-drag.x0,y-drag.y0)>22){if(!canRoll()){drag=null;return}busy=true;drag.f=mkF();d.classList.remove('ready');d.style.opacity=.25}
-  if(drag.f)place(drag.f,x,y,-8)});
+  if(drag.f)place(drag.f,x,y,1.18,drag.f._m)});
  const up=e=>{if(!drag||e.pointerId!==drag.id)return;const g=drag;drag=null;
   if(!g.f){if(e.type==='pointerup')tapThrow();return}
   const now=performance.now(),last=g.pts[g.pts.length-1],first=g.pts.find(q=>now-q[2]<130)||last;
