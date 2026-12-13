@@ -117,7 +117,7 @@ def play(n, U1, D, U2, R, rng, assign=None):
                 traps[pos] = ('lijm', i); p['uses'] -= 1
             move = max(0, r + mod)
             if move == 0: continue
-            cap = U1 if not p['p1'] else L
+            cap = L  # players walk straight over the first peak
             new = min(pos + move, cap)
             if p['o'] == 'pogostok':
                 first = True
@@ -138,7 +138,7 @@ def play(n, U1, D, U2, R, rng, assign=None):
                     del traps[new]
                     p['skip'] = R['lijm_skip'] + (R['kind_malus'] if kind else 0)
             p['pos'] = new
-            if new == U1 and not p['p1']:
+            if new >= U1 and not p['p1']:
                 p['p1'] = True
                 if p1_vals: p['pts'] += p1_vals.pop(0)
             if new == L:

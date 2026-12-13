@@ -217,8 +217,10 @@ async function doMove(opt,move){busy=true;setOpts([]);const p=cur(),i=G.turn,kin
  if(opt==='banaanzelf'||opt==='lijmzelf')p.uses--;
  if(opt==='banaanval'||opt==='lijmval'){p.uses--;G.traps[p.pos]={k:opt==='banaanval'?'banaan':'lijm',owner:i};drawTraps()}
  drawStrip();
- if(move>0){const capAt=p.p1?L:P1;let to=Math.min(p.pos+move,capAt);await hop(p,to);
+ if(move>0){const capAt=L;let to=Math.min(p.pos+move,capAt);await hop(p,to);
   if(p.obj==='pogo'){let first=true;while(p.pos<capAt&&slopeOf(p.pos)!=='f'&&othersHere(p)){note='Boing! Springt over de anderen. ';setHead(note);await sleep(350);await hop(p,Math.min(capAt,p.pos+1+(kind&&first?1:0)));first=false}}
+  if(p.pos>=P1&&!p.p1){p.p1=true;if(G.b1.length){const v=G.b1.shift();p.score+=v;p.won.push(v);note+=`Olé! Eerste top: stier van ${v}. `}else note+='Eerste top, maar de stieren zijn op. '}
+  if(note){drawBulls();drawStrip()}
   const t=G.traps[p.pos];
   if(t&&t.owner!==i){const ow=G.players[t.owner].name;
    if(t.k==='banaan'){
@@ -228,7 +230,6 @@ async function doMove(opt,move){busy=true;setOpts([]);const p=cur(),i=G.turn,kin
      if(useGlue){p.uses--;note+='Blijft plakken en glijdt niet uit. '}
      else{const back=kind?3:2;note+=`Glijdt uit over de banaan van ${esc(ow)}: ${back} terug. `;setHead(note);await sleep(500);await hop(p,Math.max(p.p1?P1:0,p.pos-back))}}
    }else{delete G.traps[p.pos];drawTraps();p.skip=kind?2:1;note+=`Trapt in de lijm van ${esc(ow)} en slaat ${p.skip===1?'1 beurt':'2 beurten'} over. `}}
-  if(p.pos===P1&&!p.p1){p.p1=true;if(G.b1.length){const v=G.b1.shift();p.score+=v;p.won.push(v);note+=`Olé! Eerste top: stier van ${v}. `}else note+='Eerste top, maar de stieren zijn op. '}
   if(p.pos===L){p.done=true;const v=G.b2.shift();p.score+=v;p.won.push(v);note+=`Olé! Tweede top: stier van ${v}. `}
  }else note='Blijft staan. ';
  drawAll();busy=false;
@@ -244,7 +245,7 @@ function rules(back){modal(`<h1>Spelregels</h1>
  <p><b>Doel.</b> Verzamel de meeste punten over 3 spellen. Punten win je met stieren op de twee toppen.</p>
  <p><b>Begin.</b> Elk spel krijgt iedereen een karakter en een voorwerp. In spel 2 en 3 begint wie de minste punten heeft.</p>
  <p><b>Je beurt.</b> Gooi de dobbelsteen. Sta je op een rood driehoekje, dan ga je bergop; op een blauw driehoekje bergaf. Je karakter en voorwerp tellen daar iets bij of af. Op start, de toppen en het dal geldt geen bonus of malus. Je worp kan op 0 uitkomen: dan blijf je staan.</p>
- <p><b>Toppen.</b> Op de eerste top stop je altijd, ook met een te hoge worp. Wie eerst aankomt neemt de hoogste stier. De tweede top heeft meer en hogere stieren. Het spel stopt als de laatste stier van de tweede top weg is.</p>
+ <p><b>Toppen.</b> Over de eerste top loop je gewoon door. Wie er eerst op of over komt, neemt de hoogste stier. De tweede top heeft meer en hogere stieren. Het spel stopt als de laatste stier van de tweede top weg is.</p>
  <p><b>Vallen.</b> Een banaan of lijm werkt alleen als je er precies op eindigt, en nooit op de eigenaar.</p>
  <h2>Karakters</h2><div class="deal">${CHARS.map(c=>cardHTML(c,'c')).join('')}</div>
  <h2>Voorwerpen</h2><div class="deal">${OBJS.map(c=>cardHTML(c,'o')).join('')}</div>
