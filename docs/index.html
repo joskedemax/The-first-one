@@ -100,7 +100,7 @@ const CHARS = [
  {id:'skier', e:'⛷️', n:'Skiër', t:'+1 bergaf.', l:'Sneeuw of geen sneeuw.'},
 ];
 const OBJS = [
- {id:'banaan', e:'🍌', n:'Banaan', u:3, t:'3 keer. Laat ze achter op het vakje dat je verlaat: wie erop eindigt glijdt 2 terug. Of gebruik ze zelf bergaf: +2.'},
+ {id:'banaan', e:'🍌', n:'Banaan', u:3, t:'3 keer. Laat ze achter op het vakje dat je verlaat: wie erop eindigt glijdt 2 naar beneden (bergop terug, bergaf vooruit). Of gebruik ze zelf bergaf: +2.'},
  {id:'lijm', e:'🧴', n:'Lijm', u:3, t:'3 keer. Bergop: +1 en je hebt geen last van een banaan of van je karakter. Of laat ze bergaf achter: wie erop eindigt slaat 1 beurt over.'},
  {id:'klim', e:'🧗', n:'Klimgerief', u:0, t:'+1 bergop, −1 bergaf. Bananen doen je niets.'},
  {id:'pogo', e:'🦘', n:'Pogostok', u:0, t:'Eindig je op een vakje waar al iemand staat, dan spring je 1 vakje verder.'},
@@ -108,7 +108,7 @@ const OBJS = [
  {id:'flip', e:'🙃', n:'Ondersteboven', u:1, t:'1 keer per spel. Draai je dobbelsteen om na je worp: 1↔6, 2↔5, 3↔4.'},
 ];
 const SHORT = {geit:'+1 bergop, −2 bergaf', oma:'bergop max. 4, bergaf +3', kind:'voordeel +1, tegenslag 1 erger', toerist:'samen: weg bij 3+ · 6 = 7', koppel:'alleen: weg bij 2+ · 6 = 7', skier:'+1 bergaf',
- banaan:'3×: val (2 terug) of zelf bergaf +2', lijm:'3×: bergop +1 of val bergaf', klim:'+1 bergop, −1 bergaf', pogo:'bezet? spring 1 verder', rol:'bergop max. 5, bergaf +3', flip:'1×: draai de dobbelsteen om'};
+ banaan:'3×: val (glij 2 omlaag) of zelf bergaf +2', lijm:'3×: bergop +1 of val bergaf', klim:'+1 bergop, −1 bergaf', pogo:'bezet? spring 1 verder', rol:'bergop max. 5, bergaf +3', flip:'1×: draai de dobbelsteen om'};
 const TRACK = {U1:12, D:10, U2:14, S:[130,960], P1:[540,300], V:[850,850], P2:[1300,150]};
 function tilePos(i){const T=TRACK;let a,b,t;
  if(i<=T.U1){a=T.S;b=T.P1;t=i/T.U1}else if(i<=T.U1+T.D){a=T.P1;b=T.V;t=(i-T.U1)/T.D}else{a=T.V;b=T.P2;t=(i-T.U1-T.D)/T.U2}
@@ -222,9 +222,11 @@ async function doMove(opt,move){busy=true;setOpts([]);const p=cur(),i=G.turn,kin
   if(p.pos>=P1&&!p.p1){p.p1=true;if(G.b1.length){const v=G.b1.shift();p.score+=v;p.won.push(v);note+=`Olé! Eerste top: stier van ${v}. `}else note+='Eerste top, maar de stieren zijn op. '}
   if(note){drawBulls();drawStrip()}
   const t=G.traps[p.pos];
-  if(t&&t.owner!==i){const ow=G.players[t.owner].name;
+  const downB=t&&t.k==='banaan'&&slopeOf(p.pos)==='d';
+  if(t&&(t.owner!==i||downB)){const ow=G.players[t.owner].name;
    if(t.k==='banaan'){
     if(p.obj==='klim')note+='Stapt met klimgerief gewoon over de banaan. ';
+    else if(downB){delete G.traps[p.pos];drawTraps();const fwd=kind?3:2;note+=`Glijdt bergaf over de banaan van ${esc(ow)}: ${fwd} vooruit. `;setHead(note);await sleep(500);await hop(p,Math.min(L,p.pos+fwd))}
     else{let useGlue=false;if(p.obj==='lijm'&&p.uses>0&&slopeOf(p.pos)==='u')useGlue=await ask(`Een banaan van ${esc(ow)}! Lijm gebruiken om te blijven staan?`,[{label:'🧴 Gebruik lijm',v:true},{label:'Glij terug',v:false}]);
      delete G.traps[p.pos];drawTraps();
      if(useGlue){p.uses--;note+='Blijft plakken en glijdt niet uit. '}
@@ -246,7 +248,7 @@ function rules(back){modal(`<h1>Spelregels</h1>
  <p><b>Begin.</b> Elk spel krijgt iedereen een karakter en een voorwerp. In spel 2 en 3 begint wie de minste punten heeft.</p>
  <p><b>Je beurt.</b> Gooi de dobbelsteen. Sta je op een rood driehoekje, dan ga je bergop; op een blauw driehoekje bergaf. Je karakter en voorwerp tellen daar iets bij of af. Op start, de toppen en het dal geldt geen bonus of malus. Je worp kan op 0 uitkomen: dan blijf je staan.</p>
  <p><b>Toppen.</b> Over de eerste top loop je gewoon door. Wie er eerst op of over komt, neemt de hoogste stier. De tweede top heeft meer en hogere stieren. Het spel stopt als de laatste stier van de tweede top weg is.</p>
- <p><b>Vallen.</b> Een banaan of lijm werkt alleen als je er precies op eindigt, en nooit op de eigenaar.</p>
+ <p><b>Vallen.</b> Een banaan of lijm werkt alleen als je er precies op eindigt. Een banaan laat je 2 vakjes naar beneden glijden: bergop is dat terug, bergaf is dat vooruit. Je eigen val doet jou niets, behalve een banaan bergaf: daar glijdt iedereen mee.</p>
  <h2>Karakters</h2><div class="deal">${CHARS.map(c=>cardHTML(c,'c')).join('')}</div>
  <h2>Voorwerpen</h2><div class="deal">${OBJS.map(c=>cardHTML(c,'o')).join('')}</div>
  <div class="row" style="margin-top:calc(var(--u)*18)"><button class="btn pri" id="mok">Sluiten</button></div>`);$('#mok').onclick=()=>{closeModal();if(back)back()}}
