@@ -37,7 +37,16 @@ button{font-family:var(--caps);color:var(--ink);cursor:pointer}
 @keyframes pulse{50%{transform:scale(1.07) rotate(-3deg)}}
 @keyframes shake{0%{transform:rotate(-9deg)}50%{transform:rotate(9deg) translateY(-6%)}100%{transform:rotate(-9deg)}}
 @media (prefers-reduced-motion:reduce){#die.ready,#die.rolling{animation:none}}
-#die i{border-radius:50%;margin:12%}#die i.on{background:var(--ink)}
+#die i,.fdie i{border-radius:50%;margin:12%}#die i.on,.fdie i.on{background:var(--ink)}
+#die{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.fdie{position:absolute;z-index:6;pointer-events:none;width:calc(var(--u)*120);height:calc(var(--u)*120);background:#fffaf0;border:calc(var(--u)*4) solid var(--ink);border-radius:calc(var(--u)*22);display:grid;grid-template:repeat(3,1fr)/repeat(3,1fr);padding:calc(var(--u)*14);box-shadow:calc(var(--u)*10) calc(var(--u)*14) calc(var(--u)*6) rgba(58,36,16,.45)}
+.fdie.land{box-shadow:calc(var(--u)*4) calc(var(--u)*5) 0 rgba(58,36,16,.55);outline:calc(var(--u)*6) solid var(--sun)}
+.chpop{position:absolute;z-index:7;pointer-events:none;width:calc(var(--u)*210);height:calc(var(--u)*210);margin:calc(var(--u)*-105) 0 0 calc(var(--u)*-105);animation:chpop .75s both}
+@keyframes chpop{0%{transform:scale(.2) rotate(-25deg);opacity:0}35%{transform:scale(1.15) rotate(6deg);opacity:1}60%{transform:scale(1) rotate(-4deg);opacity:1}80%{transform:scale(1.1) translate(12%,10%);opacity:1}100%{transform:scale(.9) translate(-6%,-4%);opacity:0}}
+.heart{position:absolute;z-index:5;pointer-events:none;color:var(--red,#c8402f);font-size:calc(var(--u)*44);margin:calc(var(--u)*-22);animation:heart .9s both}
+@keyframes heart{0%{transform:scale(.4);opacity:1}100%{transform:translateY(-120%) scale(1.3);opacity:0}}
+.flash{position:absolute;inset:0;z-index:8;pointer-events:none;background:#fff;animation:flash .45s both}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
 #who{font-family:var(--display);font-size:calc(var(--u)*38);line-height:1;display:flex;align-items:center;gap:calc(var(--u)*8)}
 #who b{width:calc(var(--u)*26);height:calc(var(--u)*26);border-radius:50%;border:calc(var(--u)*3) solid var(--ink);flex:none}
 #cardsline{font-size:calc(var(--u)*19);font-family:var(--caps);margin-top:calc(var(--u)*3)}
@@ -129,7 +138,8 @@ function save(){try{localStorage.setItem(KEY,JSON.stringify(G))}catch(e){}}
 function load(){try{return JSON.parse(localStorage.getItem(KEY))}catch(e){return null}}
 
 /* ---------- drawing ---------- */
-function drawDie(n){const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n]||[];$('#die').innerHTML=Array.from({length:9},(_,i)=>`<i class="${on.includes(i)?'on':''}"></i>`).join('')}
+const FACE=n=>{const on={1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]}[n]||[];return Array.from({length:9},(_,i)=>`<i class="${on.includes(i)?'on':''}"></i>`).join('')};
+function drawDie(n){$('#die').innerHTML=FACE(n)}
 function pawnXY(pl,i){const here=G.players.map((q,k)=>k).filter(k=>G.players[k].pos===pl.pos);const idx=here.indexOf(i),n=here.length;let [x,y]=tilePos(pl.pos);
  if(n>1){const a=idx/n*Math.PI*2-Math.PI/2,r=n>3?40:n>2?36:30;x+=Math.cos(a)*r;y+=Math.sin(a)*r}return [x,y]}
 function drawPawns(){const g=$('#gpawns');if(g.children.length!==G.players.length){g.innerHTML=G.players.map((p,i)=>`<g class="pawn" id="pw${i}"><circle cx="3" cy="-5" r="32" fill="rgba(0,0,0,.35)"/><circle cy="-8" r="28" fill="#fffaf0" stroke="${p.color}" stroke-width="8"/><circle cy="-8" r="32" fill="none" stroke="#2a1a0c" stroke-width="2.5"/><image href="${ICON_SRC[p.char]}" x="-25" y="-34" width="50" height="50"/><circle cx="23" cy="14" r="12" fill="${p.color}" stroke="#2a1a0c" stroke-width="2.5"/><text x="23" y="20" text-anchor="middle" font-family="Georgia,serif" font-weight="700" font-size="16" fill="#fff" stroke="#2a1a0c" stroke-width=".6">${esc(p.name[0]||'?').toUpperCase()}</text></g>`).join('')}
@@ -196,9 +206,56 @@ function setHead(msg){const p=cur(),c=C(p.char),o=O(p.obj);$('#who').innerHTML=`
 function setOpts(list){$('#opts').innerHTML=list.map((o,i)=>`<button class="btn ${i===0?'pri':''}" data-k="${i}">${o.label}${o.sub?`<small>${o.sub}</small>`:''}</button>`).join('');document.querySelectorAll('#opts .btn').forEach(b=>b.onclick=()=>{if(busy)return;list[+b.dataset.k].fn()})}
 function startTurn(){fit();const p=cur();if(p.done){return nextTurn()}drawAll();G.roll=0;G.flipped=false;drawDie(0);$('#die').classList.remove('ready');
  if(p.skip>0){setHead('Plakt vast in de lijm en slaat deze beurt over.');setOpts([{label:'Volgende speler',fn:()=>{p.skip--;nextTurn()}}]);return}
- setHead('Tik op de dobbelsteen.');setOpts([]);$('#die').classList.add('ready')}
-async function rollDie(){if(busy||G.roll||G.over||!$('#die').classList.contains('ready'))return;busy=true;const d=$('#die');d.classList.remove('ready');d.classList.add('rolling');
- for(let i=0;i<9;i++){drawDie(1+Math.floor(Math.random()*6));await sleep(70)}const r=1+Math.floor(Math.random()*6);drawDie(r);d.classList.remove('rolling');G.roll=r;busy=false;showOptions()}
+ setHead('Veeg de dobbelsteen het bord op – of tik erop.');setOpts([]);$('#die').classList.add('ready')}
+/* ---------- throwing the die: flick it, or tap for the character's own throw ---------- */
+const CH_THROW={geit:{t:'Kopstoot van de berggeit!',sp:1700,fr:1.5,spin:1.2},oma:{t:'Rustig aan, zegt het oud vrouwtje…',sp:620,fr:1.2,spin:.35},kind:{t:'Joepie! Het kindje smijt ermee!',sp:2500,fr:1.0,spin:2.2},toerist:{t:'Klik! Eerst een foto…',sp:1250,fr:1.5,spin:1,flash:1},koppel:{t:'Samen gooien ♥',sp:1150,fr:1.4,spin:.8,hearts:1},skier:{t:'Slalom!',sp:1500,fr:1.15,spin:1,slalom:1}};
+let drag=null;
+const canRoll=()=>!!G&&!busy&&!G.roll&&!G.over&&$('#die').classList.contains('ready');
+const calm=()=>window.SIMONS_FAST||matchMedia('(prefers-reduced-motion:reduce)').matches;
+function toStage(cx,cy){const st=$('#stage'),r=st.getBoundingClientRect();let x=(cx-r.left)/r.width*1600,y=(cy-r.top)/r.height*1131;if(st.classList.contains('flip')){x=1600-x;y=1131-y}return[x,y]}
+function dieHome(){const r=$('#die').getBoundingClientRect();return toStage(r.left+r.width/2,r.top+r.height/2)}
+function place(f,x,y,a){f.style.left=`calc(var(--u)*${x.toFixed(1)})`;f.style.top=`calc(var(--u)*${y.toFixed(1)})`;f.style.transform=`translate(-50%,-50%) rotate(${a.toFixed(1)}deg)`}
+function mkF(n){const f=document.createElement('div');f.className='fdie';f.innerHTML=FACE(n||1+Math.floor(Math.random()*6));$('#stage').appendChild(f);return f}
+function fx(cls,x,y,html,ms){const e=document.createElement('div');e.className=cls;if(html)e.innerHTML=html;if(x!=null){e.style.left=`calc(var(--u)*${x})`;e.style.top=`calc(var(--u)*${y})`}$('#stage').appendChild(e);setTimeout(()=>e.remove(),ms)}
+function finishRoll(r){const d=$('#die');d.classList.remove('ready','rolling');d.style.opacity='';drawDie(r);G.roll=r;busy=false;showOptions()}
+async function quickRoll(){busy=true;const d=$('#die');d.classList.remove('ready');d.classList.add('rolling');
+ for(let i=0;i<9;i++){drawDie(1+Math.floor(Math.random()*6));await sleep(70)}finishRoll(1+Math.floor(Math.random()*6))}
+async function throwDie(x,y,vx,vy,o){o=o||{};busy=true;const d=$('#die');d.classList.remove('ready');d.style.opacity=.25;
+ const f=o.f||mkF();const r=1+Math.floor(Math.random()*6);const fr=o.fr||1.4,spin=o.spin||1;
+ let a=0,dist=0,t0=performance.now(),tt=0,face=1,ph=0;
+ while(true){const now=await new Promise(q=>requestAnimationFrame(q));const dt=Math.max(.001,Math.min(.032,(now-t0)/1000));t0=now;tt+=dt;
+  const k=Math.exp(-fr*dt);vx*=k;vy*=k;const sp=Math.hypot(vx,vy);
+  x+=vx*dt;y+=vy*dt;
+  if(o.slalom&&sp>1){ph+=dt*8;const w=Math.cos(ph)*sp*.75*dt;x+=-vy/sp*w;y+=vx/sp*w}
+  if(x<75){x=75;vx=Math.abs(vx)*.8}if(x>1525){x=1525;vx=-Math.abs(vx)*.8}
+  if(y<75){y=75;vy=Math.abs(vy)*.8}if(y>1056){y=1056;vy=-Math.abs(vy)*.8}
+  dist+=sp*dt;a+=sp*dt*.45*spin*(vx<0?-1:1);
+  if(dist>75){dist=0;face=1+(face+Math.floor(Math.random()*5))%6;f.innerHTML=FACE(face);if(o.hearts)fx('heart',x.toFixed(0),y.toFixed(0),'♥',900)}
+  place(f,x,y,a);if(sp<50||tt>6)break}
+ f.innerHTML=FACE(r);f.style.transition='transform .2s';place(f,x,y,Math.round(a/90)*90+(Math.random()*14-7));f.classList.add('land');await sleep(750);
+ const [hx,hy]=dieHome();f.style.transition='left .35s ease-in,top .35s ease-in,transform .35s';place(f,hx,hy,0);await sleep(370);f.remove();finishRoll(r)}
+async function tapThrow(){if(!canRoll())return;if(calm())return quickRoll();
+ busy=true;const p=cur(),c=CH_THROW[p.char]||CH_THROW.geit;const [hx,hy]=dieHome();$('#die').classList.remove('ready');
+ setHead(c.t);fx('chpop',hx.toFixed(0),hy.toFixed(0),`<img src="${ICON_SRC[p.char]}" alt="" style="width:100%;height:100%">`,760);
+ await sleep(c.flash?330:480);if(c.flash)fx('flash',null,null,'',460),await sleep(150);
+ const tx=520+Math.random()*560,ty=560+Math.random()*260,dx=tx-hx,dy=ty-hy,n=Math.hypot(dx,dy)||1;
+ throwDie(hx,hy,dx/n*c.sp,dy/n*c.sp,c)}
+function rollDie(){tapThrow()}
+(function(){const d=$('#die');
+ d.addEventListener('pointerdown',e=>{if(!canRoll())return;e.preventDefault();try{d.setPointerCapture(e.pointerId)}catch(_){}
+  const[x,y]=toStage(e.clientX,e.clientY);drag={id:e.pointerId,x0:x,y0:y,pts:[[x,y,performance.now()]],f:null}});
+ d.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const[x,y]=toStage(e.clientX,e.clientY);
+  drag.pts.push([x,y,performance.now()]);if(drag.pts.length>8)drag.pts.shift();
+  if(!drag.f&&Math.hypot(x-drag.x0,y-drag.y0)>22){if(!canRoll()){drag=null;return}busy=true;drag.f=mkF();d.classList.remove('ready');d.style.opacity=.25}
+  if(drag.f)place(drag.f,x,y,-8)});
+ const up=e=>{if(!drag||e.pointerId!==drag.id)return;const g=drag;drag=null;
+  if(!g.f){if(e.type==='pointerup')tapThrow();return}
+  const now=performance.now(),last=g.pts[g.pts.length-1],first=g.pts.find(q=>now-q[2]<130)||last;
+  let dt=Math.max(.016,(last[2]-first[2])/1000),vx=(last[0]-first[0])/dt,vy=(last[1]-first[1])/dt,sp=Math.hypot(vx,vy);
+  if(sp<60){const an=Math.random()*6.283;vx=Math.cos(an);vy=Math.sin(an);sp=1}
+  const s=Math.max(550,Math.min(3200,sp));throwDie(last[0],last[1],vx/sp*s,vy/sp*s,{f:g.f})};
+ d.addEventListener('pointerup',up);d.addEventListener('pointercancel',up);
+})();
 function showOptions(){const p=cur(),r=G.roll,s=slopeOf(p.pos),opts=[];
  const flipBtn=(p.obj==='flip'&&p.uses>0&&!G.flipped)?{label:`${I("flip")} Draai om: ${r} wordt ${7-r}`,fn:()=>{p.uses--;G.flipped=true;G.roll=7-r;drawDie(7-r);drawStrip();showOptions()}}:null;
  const oth=othersHere(p);
@@ -255,7 +312,7 @@ function rules(back){modal(`<h1>Spelregels</h1>
  <h2>Voorwerpen</h2><div class="deal">${OBJS.map(c=>cardHTML(c,'o')).join('')}</div>
  <div class="row" style="margin-top:calc(var(--u)*18)"><button class="btn pri" id="mok">Sluiten</button></div>`);$('#mok').onclick=()=>{closeModal();if(back)back()}}
 
-$('#die').onclick=rollDie;$('#die').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')rollDie()};
+$('#die').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')rollDie()};
 $('#brules').onclick=()=>{if(!busy)rules()};
 $('#bstop').onclick=()=>{if(busy||!G)return;modal(`<h1>Spel stoppen?</h1><p>Je ziet de eindstand en daarna begint alles opnieuw. Dit kan je niet terugdraaien.</p><div class="row"><button class="btn pri" id="mno">Verder spelen</button><button class="btn" id="myes">Ja, stop het spel</button></div>`);$('#mno').onclick=closeModal;$('#myes').onclick=()=>{G.over=true;save();endGame(true)}};
 $('#bturn').onclick=()=>$('#stage').classList.toggle('flip');
